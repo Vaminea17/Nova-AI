@@ -1,0 +1,4 @@
+/* Light mode: flip the dark colours, then flip pictures, code and accent buttons back */
+html.light { filter: invert(1) hue-rotate(180deg); background: #080b1a; }
+html.light :is(img, .grad, .md pre) { filter: invert(1) hue-rotate(180deg); }
+html.light .grad img { filter: none; }

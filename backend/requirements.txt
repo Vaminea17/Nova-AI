@@ -1,0 +1,8 @@
+flask
+requests
+python-dotenv
+edge-tts
+pypdf
+python-docx
+gunicorn
+ddgs

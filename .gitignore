@@ -1,0 +1,47 @@
+.env
+**/.env
+**/users.db
+**/.secret_key
+**/node_modules
+**/dist
+**/__pycache__
+
+# Secrets
+.env
+.env.*
+!.env.example
+.secret_key
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Node.js
+node_modules/
+dist/
+build/
+
+# macOS
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+.secret_key
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+build/
+
+# macOS
+.DS_Store

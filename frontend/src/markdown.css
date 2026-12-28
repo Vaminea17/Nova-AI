@@ -1,0 +1,9 @@
+.md > * + * { margin-top: .6rem; }
+.md h1, .md h2, .md h3 { font-weight: 600; font-size: 1.1em; }
+.md ul { list-style: disc; padding-left: 1.3rem; }
+.md ol { list-style: decimal; padding-left: 1.3rem; }
+.md pre { overflow-x: auto; border-radius: .6rem; background: #0d1117; font-size: .85em; }
+.md pre code { display: block; padding: .8rem; }
+.md table { display: block; overflow-x: auto; }
+.md td, .md th { border: 1px solid #ffffff30; padding: .25rem .5rem; }
+.md a { text-decoration: underline; }
