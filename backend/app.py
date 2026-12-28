@@ -102,8 +102,10 @@ query(
 # =====================================
 
 LIMITS = {
+    # Login: 10 attempts per username + IP every 5 minutes.
+    # Registration: allow up to 50 new accounts per public IP per hour.
     "/api/login": (10, 300),
-    "/api/register": (5, 3600),
+    "/api/register": (50, 3600),
     "/api/chat": (20, 60),
     "/api/image": (10, 3600),
     "/api/extract": (20, 60),
@@ -143,11 +145,22 @@ def limit():
     if not rule:
         return
 
-    key = (
-        request.path,
-        session.get("user") or request.remote_addr
-    )
+    remote_ip = request.remote_addr or "unknown"
 
+    # On shared Wi-Fi, many people may use the same public IP.
+    # Key login attempts by IP + username so one person's mistakes
+    # do not block everyone else on the same network.
+    if request.path == "/api/login":
+        data = request.get_json(silent=True) or {}
+        username = str(data.get("username", "")).strip().lower()[:30]
+        identity = f"{remote_ip}:{username or 'unknown-user'}"
+    elif request.path == "/api/register":
+        # Keep a signup protection, but raise the limit for group use.
+        identity = remote_ip
+    else:
+        identity = session.get("user") or remote_ip
+
+    key = (request.path, identity)
     now = time.time()
 
     recent = [
