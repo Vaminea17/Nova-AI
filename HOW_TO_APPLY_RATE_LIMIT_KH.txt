@@ -1,0 +1,32 @@
+NOVA AI — ALLOW MORE USERS TO REGISTER AND LOG IN
+
+This patch is designed for the current Nova AI project using:
+- GitHub repository: Vaminea17/Nova-AI
+- Flask backend hosted on Render
+- GitHub Pages frontend
+
+What changes:
+1. Registration limit increases from 5 to 50 new accounts per public IP per hour.
+2. Login limit remains 10 attempts per 5 minutes, but is tracked per IP + username.
+   This helps people using the same school/home Wi-Fi avoid blocking each other.
+3. Chat, image, file extraction, and TTS limits are unchanged.
+4. CORS and GitHub Pages configuration from the previous patch are preserved.
+
+Apply on Mac:
+1. Download and extract this ZIP into the existing project folder:
+   cd ~/Downloads/nova-ai
+   unzip -o ~/Downloads/Nova_AI_More_Users_Rate_Limit_Fix.zip -d ~/Downloads/nova-ai
+
+2. Check and commit:
+   git diff -- backend/app.py
+   git add backend/app.py
+   git commit -m "Allow more Nova AI users"
+   git push
+
+3. Render should auto-deploy from GitHub. Wait until the Nova-AI Web Service says Live.
+
+Important:
+- This only adjusts registration/login throttling. It does not make hosting unlimited.
+- This current project uses SQLite. For a public multi-user app with reliable account persistence,
+  migrate the user/chat database to managed PostgreSQL on Render.
+- Keep GROQ_API_KEY only in Render Environment Variables. Never commit it to GitHub.

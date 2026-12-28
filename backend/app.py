@@ -10,7 +10,6 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-import edge_tts
 import requests
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, send_from_directory, session
@@ -96,23 +95,10 @@ query(
     "PRIMARY KEY (username, day, kind))"
 )
 
-
-# =====================================
-# 4. RATE LIMITS
-# =====================================
-
-LIMITS = {
-    # Login: 10 attempts per username + IP every 5 minutes.
-    # Registration: allow up to 50 new accounts per public IP per hour.
-    "/api/login": (10, 300),
-    "/api/register": (50, 3600),
-    "/api/chat": (20, 60),
-    "/api/image": (10, 3600),
-    "/api/extract": (20, 60),
-    "/api/tts": (30, 60)
-}
-
-hits = {}
+query(
+    "CREATE TABLE IF NOT EXISTS memories "
+    "(username TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '')"
+)
 
 
 @app.before_request
@@ -138,6 +124,22 @@ def add_cors_headers(response):
     return response
 
 
+# =====================================
+# 4. RATE LIMITS
+# =====================================
+
+LIMITS = {
+    "/api/login": (10, 300),
+    "/api/register": (50, 3600),
+    "/api/chat": (20, 60),
+    "/api/image": (10, 3600),
+    "/api/extract": (20, 60),
+    "/api/tts": (30, 60)
+}
+
+hits = {}
+
+
 @app.before_request
 def limit():
     rule = LIMITS.get(request.path)
@@ -147,15 +149,12 @@ def limit():
 
     remote_ip = request.remote_addr or "unknown"
 
-    # On shared Wi-Fi, many people may use the same public IP.
-    # Key login attempts by IP + username so one person's mistakes
-    # do not block everyone else on the same network.
+    # Track login attempts by IP + username to reduce shared-Wi-Fi lockouts.
     if request.path == "/api/login":
         data = request.get_json(silent=True) or {}
         username = str(data.get("username", "")).strip().lower()[:30]
         identity = f"{remote_ip}:{username or 'unknown-user'}"
     elif request.path == "/api/register":
-        # Keep a signup protection, but raise the limit for group use.
         identity = remote_ip
     else:
         identity = session.get("user") or remote_ip
@@ -363,7 +362,53 @@ def chats():
 
 
 # =====================================
-# 9. AI CHAT CONFIGURATION
+# 9. PERSONAL MEMORY + MODEL LIST
+# =====================================
+
+@app.route("/api/memory", methods=["GET", "PUT"])
+def memory():
+    if request.method == "GET":
+        row = query("SELECT content FROM memories WHERE username=?", (session["user"],))
+        return jsonify(memory=row[0] if row else "")
+
+    data = request.get_json(silent=True) or {}
+    content = str(data.get("memory", "")).strip()[:4000]
+    query(
+        "INSERT INTO memories(username, content) VALUES (?, ?) "
+        "ON CONFLICT(username) DO UPDATE SET content=excluded.content",
+        (session["user"], content)
+    )
+    return jsonify(ok=True, memory=content)
+
+
+@app.get("/api/models")
+def models():
+    key = os.getenv("GROQ_API_KEY")
+    current = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    configured = [x.strip() for x in os.getenv("GROQ_MODELS", "").split(",") if x.strip()]
+    if configured:
+        choices = configured
+    elif key:
+        try:
+            r = requests.get(
+                "https://api.groq.com/openai/v1/models",
+                headers={"Authorization": f"Bearer {key}"}, timeout=12
+            )
+            r.raise_for_status()
+            ids = [m.get("id", "") for m in r.json().get("data", [])]
+            # Present common text/chat families, while keeping the configured model selectable.
+            choices = [m for m in ids if any(tag in m.lower() for tag in ("llama", "gpt-oss", "qwen", "kimi"))]
+        except requests.RequestException:
+            choices = []
+    else:
+        choices = []
+    if current not in choices:
+        choices.insert(0, current)
+    return jsonify(models=list(dict.fromkeys(choices)), current=current)
+
+
+# =====================================
+# 10. AI CHAT CONFIGURATION
 # =====================================
 
 SYSTEM = (
@@ -438,8 +483,21 @@ def chat():
         None
     )
 
+    system_text = SYSTEM
+    memory_row = query("SELECT content FROM memories WHERE username=?", (session["user"],))
+    saved_memory = memory_row[0] if memory_row else ""
+    if saved_memory:
+        system_text += "\n\nUser-approved memory (use only when relevant):\n" + saved_memory[:4000]
+
+    if data.get("study_mode"):
+        system_text += (
+            "\n\nStudy Mode is ON. Teach step by step in simple language, "
+            "use a short example, then finish with 3 practice questions. "
+            "Do not reveal quiz answers until the learner tries."
+        )
+
     messages = [
-        {"role": "system", "content": SYSTEM}
+        {"role": "system", "content": system_text}
     ]
 
     for message in recent:
@@ -496,15 +554,33 @@ def chat():
         )
 
     if last_image:
-        model = os.getenv(
-            "GROQ_VISION_MODEL",
-            "qwen/qwen3.8-27b"
-        )
+        model = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
     else:
-        model = os.getenv(
-            "GROQ_MODEL",
-            "openai/gpt-oss-120b"
-        )
+        model = str(data.get("model") or os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"))
+
+    # Optional web research. Search snippets are passed as clearly-labelled context.
+    if data.get("web_search") and not last_image:
+        try:
+            from ddgs import DDGS
+            search_query = next((m.get("content", "") for m in reversed(recent) if m.get("role") == "user"), "")
+            results = DDGS().text(search_query[:400], max_results=5)
+            snippets = []
+            for item in results or []:
+                title = item.get("title", "")
+                body = item.get("body", "")
+                href = item.get("href", "")
+                if title or body:
+                    snippets.append(f"- {title}: {body} ({href})")
+            if snippets:
+                messages[0]["content"] += (
+                    "\n\nWeb search results (use as source material; cite URLs in your answer):\n"
+                    + "\n".join(snippets)
+                )
+            else:
+                messages[0]["content"] += "\n\nWeb search was requested but returned no results. Be transparent about this."
+        except Exception:
+            app.logger.exception("Web search failed")
+            messages[0]["content"] += "\n\nWeb search was requested but unavailable. Do not pretend you searched the web."
 
     headers = {
         "Authorization": f"Bearer {key}",
@@ -806,6 +882,11 @@ def tts():
         if is_khmer
         else "en-US-AriaNeural"
     )
+
+    try:
+        import edge_tts
+    except ImportError:
+        return jsonify(error="Install Edge TTS first: pip install edge-tts."), 500
 
     async def synth():
 

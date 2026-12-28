@@ -102,15 +102,23 @@ export default function useSpeech(lang, onText, onError, onFinal) {
   }
 
   async function speak(id, text) {
-    if (audio.current && speaking === id) return stopSpeaking() // click again = stop
+    if (speaking === id) return stopSpeaking()
     stopSpeaking()
     const mine = token.current
     setSpeaking(id)
     const done = () => {
       if (token.current !== mine) return
       setSpeaking(null)
-      if (voice.current) listen() // AI finished talking: your turn
+      if (voice.current) listen()
     }
+
+    // Start English speech immediately in the browser; Khmer uses Edge TTS.
+    const isKhmer = /[\u1780-\u17FF]/.test(text)
+    if (!isKhmer) {
+      browserSpeak(text, done)
+      return
+    }
+
     try {
       const res = await apiFetch('/api/tts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

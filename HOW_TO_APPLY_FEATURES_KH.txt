@@ -1,0 +1,61 @@
+NOVA AI — FEATURES + GITHUB PAGES CONNECTION FIX
+
+Why this patch is needed:
+The earlier GitHub Pages connection package was based on the older Chat.jsx.
+This package now merges the feature-enabled Chat.jsx/backend from the feature update
+with the GitHub Pages API routing and Render CORS settings.
+
+Features added to the actual UI/backend:
+- Multiple AI Models (model selector backed by /api/models)
+- Web Search (uses the ddgs Python package)
+- Study Mode
+- Account-specific AI Memory
+- Export PDF (opens browser print dialog; choose Save as PDF)
+- Retains code helper, file upload, image generation and voice UI from the project
+
+Apply on your Mac:
+1. Make a backup copy of your current project folder.
+2. Extract this ZIP into the existing project root and allow files to be replaced:
+   cd ~/Downloads/nova-ai
+   unzip -o ~/Downloads/Nova_AI_GitHub_Pages_Features_Fix.zip -d ~/Downloads/nova-ai
+
+3. Build the frontend:
+   cd ~/Downloads/nova-ai/frontend
+   npm ci
+   npm run build
+
+4. Check and push:
+   cd ~/Downloads/nova-ai
+   git status
+   git add .
+   git commit -m "Add Nova AI features to GitHub Pages version"
+   git push
+
+5. Render Backend:
+   Render > Nova-AI Web Service > Environment:
+     HOSTED=1
+     FRONTEND_URL=https://vaminea17.github.io
+   Keep GROQ_API_KEY. Do not add it to GitHub or frontend.
+   After pushing, Render should redeploy the new backend. Confirm it becomes Live.
+
+6. GitHub:
+   Repository > Settings > Pages > Source = GitHub Actions.
+   Open Actions and wait for "Deploy Nova AI to GitHub Pages" to succeed.
+
+7. Open the SAME website link:
+   https://vaminea17.github.io/Nova-AI/
+
+Important:
+- The Render Backend URL remains https://nova-ai-gu7t.onrender.com.
+- Website URL does not change.
+- Web Search may need internet access to the DDGS provider and may return no results sometimes.
+- Model availability depends on models returned for your Groq API key.
+- Image Generation still requires CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN on Render.
+- Safari may restrict third-party cookies between github.io and onrender.com; test login in Chrome first.
+- Current backend still uses SQLite on the Render service filesystem. On a free ephemeral service,
+  database files may not persist across certain redeploy/restarts unless a persistent disk or
+  managed database is configured. For multi-user production use, migrate to PostgreSQL.
+
+Security:
+- Never commit backend/.env, backend/.secret_key, API keys, or database files.
+- .env.example contains placeholders only.
