@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiFetch } from './api'
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
 
@@ -101,25 +102,17 @@ export default function useSpeech(lang, onText, onError, onFinal) {
   }
 
   async function speak(id, text) {
-    if (speaking === id) return stopSpeaking()
+    if (audio.current && speaking === id) return stopSpeaking() // click again = stop
     stopSpeaking()
     const mine = token.current
     setSpeaking(id)
     const done = () => {
       if (token.current !== mine) return
       setSpeaking(null)
-      if (voice.current) listen()
+      if (voice.current) listen() // AI finished talking: your turn
     }
-
-    // Start English speech immediately in the browser; Khmer uses Edge TTS.
-    const isKhmer = /[\u1780-\u17FF]/.test(text)
-    if (!isKhmer) {
-      browserSpeak(text, done)
-      return
-    }
-
     try {
-      const res = await fetch('/api/tts', {
+      const res = await apiFetch('/api/tts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       })

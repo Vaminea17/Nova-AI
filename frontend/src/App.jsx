@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Chat from './Chat'
+import { apiFetch } from './api'
 import './theme.css'
 
 try { document.documentElement.classList.toggle('light', localStorage.getItem('nova-theme') === 'light') } catch {}
@@ -15,7 +16,7 @@ export default function App() {
   const field = 'w-full rounded-xl bg-slate-900 border border-white/10 p-3'
 
   async function call(path, body) {
-    const res = await fetch(`/api/${path}`, body && {
+    const res = await apiFetch(`/api/${path}`, body && {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     })
     const data = await res.json().catch(() => ({}))

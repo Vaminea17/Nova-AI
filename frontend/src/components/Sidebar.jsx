@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { apiFetch } from '../api'
 import { Plus, Settings, Sparkles, MessageSquare, User, MoreHorizontal, Pin, PinOff, Pencil, Trash2, LogOut, Sun, Moon } from 'lucide-react'
 
 function Usage() {
   const [data, setData] = useState({})
-  useEffect(() => { fetch('/api/usage').then(r => r.json()).then(setData).catch(() => {}) }, [])
+  useEffect(() => { apiFetch('/api/usage').then(r => r.json()).then(setData).catch(() => {}) }, [])
   return <p className="text-slate-400">Today: {Object.entries(data).map(([k, v]) => `${k} ${v[0]}/${v[1]}`).join(' · ')}</p>
 }
 

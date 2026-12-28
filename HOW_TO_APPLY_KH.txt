@@ -1,0 +1,62 @@
+NOVA AI — GITHUB PAGES SETUP (PATCH FILES)
+
+This patch is for repository:
+  https://github.com/Vaminea17/Nova-AI
+
+Expected public website URL:
+  https://vaminea17.github.io/Nova-AI/
+
+It keeps the Flask API on Render:
+  https://nova-ai-gu7t.onrender.com
+
+1) On your Mac, open Terminal:
+   cd ~/Downloads/nova-ai
+
+2) Extract this ZIP into the nova-ai project folder and allow overwrite:
+   unzip -o ~/Downloads/Nova_AI_GitHub_Pages_Setup.zip -d ~/Downloads/nova-ai
+
+3) Build the frontend:
+   cd ~/Downloads/nova-ai/frontend
+   npm ci
+   npm run build
+
+4) Commit and push all changed files:
+   cd ~/Downloads/nova-ai
+   git status
+   git add .
+   git commit -m "Configure GitHub Pages deployment"
+   git push
+
+5) On GitHub, open:
+   https://github.com/Vaminea17/Nova-AI/settings/pages
+   Under Build and deployment, set Source to "GitHub Actions".
+
+6) On Render, open the EXISTING Nova-AI Flask Web Service > Environment.
+   Keep the existing GROQ_API_KEY. Add/update:
+     HOSTED = 1
+     FRONTEND_URL = https://vaminea17.github.io
+   Important: FRONTEND_URL is the site origin only. Do NOT add /Nova-AI/ at the end.
+   Save changes and redeploy the Backend service.
+
+7) On GitHub, open Actions and watch "Deploy Nova AI to GitHub Pages".
+   When the run is green, open:
+   https://vaminea17.github.io/Nova-AI/
+
+SECURITY:
+- Never add GROQ_API_KEY to the frontend or GitHub Actions.
+- VITE_API_BASE_URL is only a public backend URL, not a secret.
+- This patch updates Flask CORS to allow the exact FRONTEND_URL origin.
+- Browser session cookies across github.io and onrender.com may be affected by
+  third-party-cookie restrictions. Test register/login in the browser after deployment.
+
+Patch files included:
+- frontend/src/api.js
+- frontend/src/App.jsx
+- frontend/src/Chat.jsx
+- frontend/src/components/Sidebar.jsx
+- frontend/src/useSpeech.js
+- frontend/vite.config.js
+- backend/app.py
+- backend/.env.example
+- .github/workflows/deploy.yml
+- HOW_TO_APPLY_KH.txt
